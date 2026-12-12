@@ -36,6 +36,12 @@
 - 修复电脑端关闭窗口后与云端中继断开、需要手动重连的问题。
 - 修复 Windows 安装包版本资源、手机端版本展示和 Cloudflare 包版本不一致。
 
+### Security
+
+- Go 中继和 Windows 电脑端改用 Go 1.27.5 构建，并将 `golang.org/x/net`
+  升级到 0.64.0，修复 `govulncheck` 报告的 HTTP/2、JSON、证书解析等
+  标准库漏洞。
+
 ## [1.2.2] - 2026-11-20
 
 ### Added

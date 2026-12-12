@@ -50,5 +50,8 @@ CodexLink v1.3.2 是一次面向日常使用的完整更新。本次发布同时
 使用已备案域名和 `--domain` 参数申请证书。明文 HTTP 模式下，电脑令牌、管理密码、
 对话内容和 Magpie 密钥都可能被公网中间人截获，仅建议临时测试。
 
+本次 Go 中继和 Windows 电脑端使用 Go 1.27.5 构建，并升级
+`golang.org/x/net` 到 0.64.0，已通过 `govulncheck` 扫描。
+
 下载后请使用 `SHA256SUMS-1.3.2.txt` 校验文件完整性。项目不会在 Release 中附带
 任何服务器密码、Cloudflare API Token、电脑令牌或管理密码。
