@@ -4,6 +4,25 @@
 
 ## [Unreleased]
 
+## [1.3.4] - 2026-12-12
+
+### Changed
+
+- 刷新四端依赖：`coder/websocket` 升级到 `v1.8.16`，Android 端
+  `material_ui` 升级到 `1.13.0`、`cupertino_icons` 升级到 `2.0.0`，
+  桌面前端 Vite 升级到 `8.4.2`。
+- GitHub Actions 升级到 `checkout v7.0.1`、`setup-go v7.1.0`、
+  `setup-node v7.1.0`、`setup-java v6.3.0`、`upload-artifact v7.0.2`，
+  修复 Dependabot 分支上的安全扫描与 `go vet` 报错。
+- 统一四端版本号为 `1.3.4`，Android `versionCode` 提升到 `15`。
+- 重新构建 Windows 安装包、Android APK、Linux amd64/arm64 中继、
+  Cloudflare 部署包、完整源码、小白文档、SBOM 和 SHA256 校验和。
+
+### Fixed
+
+- 修复根模块升级 websocket 后桌面模块 `go.mod` 不一致导致的 CI 失败。
+- 修复依赖升级 PR 因基线过旧而反复触发的 govulncheck 安全扫描失败。
+
 ## [1.3.3] - 2026-12-12
 
 ### Changed

@@ -9,13 +9,13 @@ CodexLink 由三部分组成：Windows 电脑端、Android 手机端，以及部
 
 > **安全提示**：请优先使用已备案域名 + HTTPS。项目保留 HTTP 明文模式用于临时测试，但明文模式下电脑端密钥、对话内容、远程指令和 Magpie 管理结果都可能被公网中间人截获。详见 [安全模型](docs/step-05-security-and-keys.md)。
 
-## 下载 v1.3.3
+## 下载 v1.3.4
 
-最新发布页：[CodexLink v1.3.3](https://github.com/shuaigehuang/codexlink-magpie/releases/tag/v1.3.3)
+最新发布页：[CodexLink v1.3.4](https://github.com/shuaigehuang/codexlink-magpie/releases/tag/v1.3.4)
 
 Release 同时提供 Windows 安装包、Android APK、Linux amd64/arm64 中继、
 Cloudflare Workers 部署包、完整源码、两套小白教程、SBOM 和 SHA256 校验值。
-升级前请阅读 [v1.3.3 发布说明](docs/release-notes-1.3.3.md)。
+升级前请阅读 [v1.3.4 发布说明](docs/release-notes-1.3.4.md)。
 
 ## 两种部署方案
 
