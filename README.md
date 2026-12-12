@@ -9,13 +9,13 @@ CodexLink 由三部分组成：Windows 电脑端、Android 手机端，以及部
 
 > **安全提示**：请优先使用已备案域名 + HTTPS。项目保留 HTTP 明文模式用于临时测试，但明文模式下电脑端密钥、对话内容、远程指令和 Magpie 管理结果都可能被公网中间人截获。详见 [安全模型](docs/step-05-security-and-keys.md)。
 
-## 下载 v1.3.2
+## 下载 v1.3.3
 
-最新发布页：[CodexLink v1.3.2](https://github.com/shuaigehuang/codexlink-magpie/releases/tag/v1.3.2)
+最新发布页：[CodexLink v1.3.3](https://github.com/shuaigehuang/codexlink-magpie/releases/tag/v1.3.3)
 
 Release 同时提供 Windows 安装包、Android APK、Linux amd64/arm64 中继、
 Cloudflare Workers 部署包、完整源码、两套小白教程、SBOM 和 SHA256 校验值。
-升级前请阅读 [v1.3.2 发布说明](docs/release-notes-1.3.2.md)。
+升级前请阅读 [v1.3.3 发布说明](docs/release-notes-1.3.3.md)。
 
 ## 两种部署方案
 
@@ -41,6 +41,8 @@ Cloudflare 方案不需要买服务器，部署最快；自有服务器方案不
 - **服务器管理后台**：在服务器网页中增删电脑端接入令牌、查看在线设备与可用连接地址。
 - **自动重连**：电脑端关闭窗口后默认隐藏到系统托盘，保持与中继的连接。
 - **标准 Windows 安装包**：可选择安装目录，自动创建开始菜单和桌面快捷方式，并可在 Windows“设置 → 应用”中卸载。
+- **统一桌面控制台**：电脑端采用与手机端一致的浅色圆角界面，会话、设备、
+  Magpie 和设置页面保持同一套视觉语言。
 - **本地密钥保护**：电脑端配置使用 Windows DPAPI 加密；手机令牌保存在系统安全存储。
 - **命令输出折叠**：手机端默认折叠长命令输出，只显示可展开的命令摘要。
 - **快速回到底部**：长会话新增“回到底部”按钮，打开会话自动定位到最新消息。

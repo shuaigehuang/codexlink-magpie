@@ -328,7 +328,7 @@ class _AppDrawer extends StatelessWidget {
             const Padding(
               padding: EdgeInsets.fromLTRB(22, 8, 22, 16),
               child: Text(
-                'CodexLink 1.3.2',
+                'CodexLink 1.3.3',
                 style: TextStyle(color: textTertiary, fontSize: 12.5),
               ),
             ),
