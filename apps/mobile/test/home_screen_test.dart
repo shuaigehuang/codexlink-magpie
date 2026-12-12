@@ -74,4 +74,29 @@ void main() {
     expect(find.text('连接中'), findsNothing);
     expect(find.text('已连接'), findsWidgets);
   });
+
+  testWidgets('system back returns to the previous app page', (tester) async {
+    final controller = _FakeController();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AnimatedBuilder(
+          animation: controller,
+          builder: (context, _) => HomeScreen(controller: controller),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byIcon(Icons.menu_rounded));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('历史会话').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('CodexLink，我来帮你'), findsNothing);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.text('CodexLink，我来帮你'), findsOneWidget);
+  });
 }

@@ -15,10 +15,14 @@ class ThreadDetailScreen extends StatefulWidget {
     super.key,
     required this.controller,
     required this.thread,
+    this.initialDraft = '',
+    this.autoSend = false,
   });
 
   final MobileController controller;
   final ThreadBrief thread;
+  final String initialDraft;
+  final bool autoSend;
 
   @override
   State<ThreadDetailScreen> createState() => _ThreadDetailScreenState();
@@ -39,10 +43,16 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen>
   bool _waitingReply = false;
   bool _showJumpToBottom = false;
   bool _pollingLive = false;
+  bool _loadingOlder = false;
+  bool _loadingReasoning = false;
+  bool _reasoningLoaded = false;
+  bool _hasMore = false;
   bool _appActive = true;
   int _latestTimestamp = 0;
+  String _olderCursor = '';
   Timer? _liveTimer;
   bool _wasConnected = false;
+  bool _autoSendStarted = false;
   late bool _collapseCommands;
   final Map<String, bool> _commandExpanded = <String, bool>{};
   final Map<String, bool> _reasoningExpanded = <String, bool>{};
@@ -53,12 +63,26 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen>
     WidgetsBinding.instance.addObserver(this);
     _collapseCommands = widget.controller.collapseCommands;
     _wasConnected = widget.controller.connected;
+    if (widget.initialDraft.isNotEmpty) {
+      _composer.text = widget.initialDraft;
+    }
     widget.controller.addListener(_handleControllerChange);
     _scroll.addListener(_handleScroll);
-    _load(scrollToBottom: true);
-    _liveTimer = Timer.periodic(
-      const Duration(milliseconds: 500),
-      (_) => unawaited(_pollLive()),
+    unawaited(
+      _load(scrollToBottom: true).then((_) {
+        if (!mounted ||
+            !widget.autoSend ||
+            _autoSendStarted ||
+            _composer.text.trim().isEmpty) {
+          return;
+        }
+        _autoSendStarted = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            unawaited(_send());
+          }
+        });
+      }),
     );
   }
 
@@ -78,6 +102,8 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen>
     _appActive = state == AppLifecycleState.resumed;
     if (_appActive) {
       unawaited(_load(scrollToBottom: true));
+    } else {
+      _liveTimer?.cancel();
     }
   }
 
@@ -122,6 +148,93 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen>
 
   void _toggleReasoning(String key, bool current) {
     setState(() => _reasoningExpanded[key] = !current);
+  }
+
+  Future<void> _showMobileFileSheet() async {
+    FocusScope.of(context).unfocus();
+    final shouldPick = await showModalBottomSheet<bool>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                '加入手机内的文件',
+                style: TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.4,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                '从手机存储中选择文件，上传后会保存到电脑并加入当前会话。',
+                style: TextStyle(
+                  color: textSecondary,
+                  fontSize: 15,
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Material(
+                color: bgColor,
+                borderRadius: BorderRadius.circular(20),
+                child: InkWell(
+                  onTap: () => Navigator.pop(context, true),
+                  borderRadius: BorderRadius.circular(20),
+                  child: const Padding(
+                    padding: EdgeInsets.all(15),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 23,
+                          backgroundColor: softBlue,
+                          child: Icon(
+                            Icons.folder_open_rounded,
+                            color: brandColor,
+                            size: 24,
+                          ),
+                        ),
+                        SizedBox(width: 13),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '从手机选择文件',
+                                style: TextStyle(
+                                  fontSize: 16.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              SizedBox(height: 3),
+                              Text(
+                                '支持普通文件，单个文件最大 100 MB',
+                                style: TextStyle(
+                                  color: textSecondary,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_right_rounded, color: textTertiary),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (shouldPick == true && mounted) {
+      await _pickAndUpload();
+    }
   }
 
   Future<void> _pickAndUpload() async {
@@ -198,29 +311,155 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen>
         _error = null;
       });
     }
+    if (_detail == null) {
+      final cached = await widget.controller.readCachedThread(widget.thread.id);
+      if (cached != null && mounted) {
+        _applyDetail(
+          cached,
+          scrollToBottom: scrollToBottom,
+          finishLoading: true,
+        );
+      }
+    }
     try {
       final detail = await widget.controller.readThread(widget.thread.id);
       if (!mounted) {
         return;
       }
-      setState(() {
-        _detail = detail;
-        _error = null;
-        _latestTimestamp = _newestTimestamp(
-          detail.items,
-          detail.latestTimestamp,
-        );
-      });
-      if (scrollToBottom) {
-        _scrollToBottom();
-      }
+      _applyDetail(detail, scrollToBottom: scrollToBottom);
+      widget.controller.cacheThread(detail);
+      _scheduleReasoningLoad();
     } catch (exception) {
-      if (mounted) {
+      if (mounted && _detail == null) {
         setState(() => _error = friendlyError(exception));
       }
     } finally {
       if (mounted) {
         setState(() => _loading = false);
+        _scheduleNextPoll();
+      }
+    }
+  }
+
+  void _applyDetail(
+    ThreadDetail detail, {
+    bool scrollToBottom = false,
+    bool finishLoading = false,
+  }) {
+    if (!mounted) {
+      return;
+    }
+    final thread = detail.thread.name.isEmpty ? widget.thread : detail.thread;
+    setState(() {
+      _detail = ThreadDetail(
+        thread: thread,
+        items: detail.items,
+        turns: detail.turns,
+        latestTimestamp: detail.latestTimestamp,
+        active: detail.active,
+        hasMore: detail.hasMore,
+        olderCursor: detail.olderCursor,
+      );
+      _error = null;
+      _olderCursor = _detail!.olderCursor;
+      _hasMore = _detail!.hasMore;
+      _latestTimestamp = _newestTimestamp(
+        _detail!.items,
+        _detail!.latestTimestamp,
+      );
+      if (finishLoading) {
+        _loading = false;
+      }
+      if (_detail!.items.any((item) => item.isReasoning)) {
+        _reasoningLoaded = true;
+      }
+    });
+    if (scrollToBottom) {
+      _scrollToBottom();
+    }
+  }
+
+  void _scheduleReasoningLoad() {
+    if (_reasoningLoaded || _loadingReasoning) {
+      return;
+    }
+    _loadingReasoning = true;
+    unawaited(
+      Future<void>.delayed(const Duration(milliseconds: 180), _loadReasoning),
+    );
+  }
+
+  Future<void> _loadReasoning() async {
+    try {
+      final update = await widget.controller.readLatestReasoning(
+        widget.thread.id,
+      );
+      if (!mounted || update.items.isEmpty) {
+        return;
+      }
+      final current = _detail;
+      if (current == null) {
+        return;
+      }
+      final merged = mergeThreadItems(current.items, update.items);
+      final nextLatest = _newestTimestamp(update.items, _latestTimestamp);
+      setState(() {
+        _detail = ThreadDetail(
+          thread: update.thread.name.isEmpty ? current.thread : update.thread,
+          items: merged,
+          turns: current.turns,
+          latestTimestamp: nextLatest,
+          active: update.active || current.active,
+          hasMore: current.hasMore,
+          olderCursor: current.olderCursor,
+        );
+        _latestTimestamp = nextLatest;
+        _reasoningLoaded = true;
+      });
+      widget.controller.cacheThread(_detail!);
+    } catch (_) {
+      // Reasoning is an enrichment; the summary view remains usable.
+    } finally {
+      _loadingReasoning = false;
+    }
+  }
+
+  Future<void> _loadOlder() async {
+    final current = _detail;
+    if (current == null || _loadingOlder || !_hasMore || _olderCursor.isEmpty) {
+      return;
+    }
+    setState(() => _loadingOlder = true);
+    try {
+      final page = await widget.controller.readOlderThread(
+        widget.thread.id,
+        cursor: _olderCursor,
+      );
+      if (!mounted) {
+        return;
+      }
+      final merged = mergeOlderThreadItems(page.items, current.items);
+      setState(() {
+        _detail = ThreadDetail(
+          thread: current.thread,
+          items: merged,
+          turns: current.turns + page.turns,
+          latestTimestamp: current.latestTimestamp,
+          active: current.active || page.active,
+          hasMore: page.hasMore,
+          olderCursor: page.olderCursor,
+        );
+        _hasMore = page.hasMore;
+        _olderCursor = page.olderCursor;
+      });
+      widget.controller.cacheThread(_detail!);
+    } catch (exception) {
+      if (mounted) {
+        showMessage(context, friendlyError(exception), error: true);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _loadingOlder = false);
       }
     }
   }
@@ -236,16 +475,34 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen>
     }
     _pollingLive = true;
     try {
+      final current = _detail!;
       final update = await widget.controller.readThread(
         widget.thread.id,
         sinceTimestamp: _latestTimestamp,
+        includeReasoning: current.active,
       );
-      if (!mounted || update.items.isEmpty) {
+      if (!mounted) {
         return;
       }
-      final current = _detail!;
+      if (update.items.isEmpty) {
+        if (update.active != current.active) {
+          setState(() {
+            _detail = ThreadDetail(
+              thread: current.thread,
+              items: current.items,
+              turns: current.turns,
+              latestTimestamp: current.latestTimestamp,
+              active: update.active,
+              hasMore: current.hasMore,
+              olderCursor: current.olderCursor,
+            );
+          });
+        }
+        return;
+      }
       final merged = mergeThreadItems(current.items, update.items);
-      if (_sameThreadItems(current.items, merged)) {
+      if (_sameThreadItems(current.items, merged) &&
+          update.active == current.active) {
         return;
       }
       final followBottom = !_scroll.hasClients || _scroll.offset < 96;
@@ -254,11 +511,18 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen>
         _detail = ThreadDetail(
           thread: update.thread.name.isEmpty ? current.thread : update.thread,
           items: merged,
-          turns: update.turns > 0 ? update.turns : current.turns,
+          turns: current.turns,
           latestTimestamp: nextLatest,
+          active: update.active,
+          hasMore: current.hasMore,
+          olderCursor: current.olderCursor,
         );
         _latestTimestamp = nextLatest;
+        if (merged.any((item) => item.isReasoning)) {
+          _reasoningLoaded = true;
+        }
       });
+      widget.controller.cacheThread(_detail!);
       if (followBottom) {
         _scrollToBottom();
       }
@@ -267,6 +531,20 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen>
     } finally {
       _pollingLive = false;
     }
+  }
+
+  void _scheduleNextPoll() {
+    _liveTimer?.cancel();
+    if (!mounted || !_appActive) {
+      return;
+    }
+    final delay = (_detail?.active ?? false)
+        ? const Duration(milliseconds: 500)
+        : const Duration(seconds: 3);
+    _liveTimer = Timer(delay, () async {
+      await _pollLive();
+      _scheduleNextPoll();
+    });
   }
 
   void _scrollToBottom({bool animated = false}) {
@@ -330,7 +608,19 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen>
         setState(() {
           _pendingUpload = null;
           _uploadProgress = 0;
+          if (_detail != null) {
+            _detail = ThreadDetail(
+              thread: _detail!.thread,
+              items: _detail!.items,
+              turns: _detail!.turns,
+              latestTimestamp: _detail!.latestTimestamp,
+              active: true,
+              hasMore: _detail!.hasMore,
+              olderCursor: _detail!.olderCursor,
+            );
+          }
         });
+        _scheduleNextPoll();
       }
       if (mounted) {
         showMessage(
@@ -352,6 +642,7 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen>
           _sending = false;
           _waitingReply = false;
         });
+        _scheduleNextPoll();
       }
     }
   }
@@ -360,18 +651,33 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen>
   Widget build(BuildContext context) {
     final items = _detail?.items ?? const <ThreadItem>[];
     final rows = _buildRows(items);
+    final olderRowCount = rows.isNotEmpty && _hasMore ? 1 : 0;
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: 72,
+        backgroundColor: bgColor,
+        leadingWidth: 70,
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 14, top: 8, bottom: 8),
+          child: CircleIconButton(
+            icon: Icons.arrow_back_rounded,
+            onTap: () => Navigator.maybePop(context),
+            tooltip: '返回',
+          ),
+        ),
         title: Text(
           _detail?.thread.name ?? widget.thread.name,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
-          IconButton(
-            tooltip: '刷新回复',
-            onPressed: _loading ? null : () => _load(scrollToBottom: true),
-            icon: const Icon(Icons.refresh_rounded),
+          Padding(
+            padding: const EdgeInsets.only(right: 14, top: 8, bottom: 8),
+            child: CircleIconButton(
+              icon: Icons.refresh_rounded,
+              tooltip: '刷新回复',
+              onTap: _loading ? null : () => _load(scrollToBottom: true),
+            ),
           ),
         ],
       ),
@@ -397,7 +703,9 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen>
                         controller: _scroll,
                         reverse: true,
                         padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-                        itemCount: rows.isEmpty ? 1 : rows.length,
+                        itemCount: rows.isEmpty
+                            ? 1
+                            : rows.length + olderRowCount,
                         itemBuilder: (context, index) {
                           if (rows.isEmpty) {
                             return SizedBox(
@@ -407,6 +715,31 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen>
                                   icon: Icons.hourglass_empty_rounded,
                                   title: '这个会话还没有消息',
                                   message: '在下方输入指令，开始新的对话。',
+                                ),
+                              ),
+                            );
+                          }
+                          if (index == rows.length) {
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: Center(
+                                child: TextButton.icon(
+                                  onPressed: _loadingOlder ? null : _loadOlder,
+                                  icon: _loadingOlder
+                                      ? const SizedBox(
+                                          width: 16,
+                                          height: 16,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : const Icon(
+                                          Icons.expand_more_rounded,
+                                          size: 18,
+                                        ),
+                                  label: Text(
+                                    _loadingOlder ? '正在加载' : '加载更早消息',
+                                  ),
                                 ),
                               ),
                             );
@@ -467,7 +800,7 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen>
             uploadProgress: _uploadProgress,
             uploadingFileName: _uploadingFileName,
             attachedFile: _pendingUpload,
-            onPickFile: _pickAndUpload,
+            onPickFile: _showMobileFileSheet,
             onRemoveAttachment: () {
               setState(() {
                 _pendingUpload = null;
@@ -564,31 +897,31 @@ class _ReasoningBlock extends StatelessWidget {
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFF15131C),
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: const Color(0xFF3A3348)),
+        color: softBlue,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFDCE6FB)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           InkWell(
             onTap: onToggle,
-            borderRadius: BorderRadius.circular(13),
+            borderRadius: BorderRadius.circular(20),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
               child: Row(
                 children: [
                   const Icon(
                     Icons.psychology_alt_rounded,
-                    size: 17,
-                    color: Color(0xFFBCA8FF),
+                    size: 19,
+                    color: brandColor,
                   ),
-                  const SizedBox(width: 7),
+                  const SizedBox(width: 8),
                   const Text(
                     '思考过程',
                     style: TextStyle(
-                      color: Color(0xFFCFC5E8),
-                      fontSize: 13.5,
+                      color: textPrimary,
+                      fontSize: 15,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -596,28 +929,23 @@ class _ReasoningBlock extends StatelessWidget {
                   Text(
                     item.completed ? '已完成' : '进行中',
                     style: TextStyle(
-                      color: item.completed
-                          ? const Color(0xFF756D86)
-                          : const Color(0xFFBCA8FF),
-                      fontSize: 12,
+                      color: item.completed ? accentColor : brandColor,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   const Spacer(),
                   Text(
                     expanded ? '收起' : '展开',
-                    style: const TextStyle(
-                      color: Color(0xFF8D839F),
-                      fontSize: 12.5,
-                    ),
+                    style: const TextStyle(color: textSecondary, fontSize: 13),
                   ),
                   const SizedBox(width: 2),
                   Icon(
                     expanded
                         ? Icons.expand_less_rounded
                         : Icons.expand_more_rounded,
-                    size: 19,
-                    color: const Color(0xFF8D839F),
+                    size: 20,
+                    color: textSecondary,
                   ),
                 ],
               ),
@@ -625,12 +953,12 @@ class _ReasoningBlock extends StatelessWidget {
           ),
           if (expanded)
             Padding(
-              padding: const EdgeInsets.fromLTRB(13, 0, 13, 12),
+              padding: const EdgeInsets.fromLTRB(15, 0, 15, 14),
               child: SelectableText(
                 item.text,
                 style: const TextStyle(
-                  color: Color(0xFFBDB5CE),
-                  fontSize: 14.5,
+                  color: textPrimary,
+                  fontSize: 15,
                   height: 1.55,
                 ),
               ),
@@ -658,33 +986,33 @@ class _CommandBlock extends StatelessWidget {
     final label = items.length > 1 ? '电脑命令 ×${items.length}' : '电脑命令';
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 6),
+      margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFF10171E),
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: const Color(0xFF293543)),
+        color: cardColor,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: cardBorderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           InkWell(
             onTap: onToggle,
-            borderRadius: BorderRadius.circular(13),
+            borderRadius: BorderRadius.circular(18),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               child: Row(
                 children: [
                   const Icon(
                     Icons.terminal_rounded,
-                    size: 16,
-                    color: Color(0xFF8D9BAB),
+                    size: 18,
+                    color: textSecondary,
                   ),
-                  const SizedBox(width: 7),
+                  const SizedBox(width: 8),
                   Text(
                     label,
                     style: const TextStyle(
-                      color: Color(0xFF8D9BAB),
-                      fontSize: 13,
+                      color: textSecondary,
+                      fontSize: 14,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -692,24 +1020,21 @@ class _CommandBlock extends StatelessWidget {
                     const SizedBox(width: 8),
                     const Text(
                       '有输出',
-                      style: TextStyle(color: Color(0xFF5F7183), fontSize: 12),
+                      style: TextStyle(color: textTertiary, fontSize: 12.5),
                     ),
                   ],
                   const Spacer(),
                   Text(
                     expanded ? '收起' : '展开',
-                    style: const TextStyle(
-                      color: Color(0xFF7C8C9C),
-                      fontSize: 12.5,
-                    ),
+                    style: const TextStyle(color: textSecondary, fontSize: 13),
                   ),
                   const SizedBox(width: 2),
                   Icon(
                     expanded
                         ? Icons.expand_less_rounded
                         : Icons.expand_more_rounded,
-                    size: 19,
-                    color: const Color(0xFF7C8C9C),
+                    size: 20,
+                    color: textSecondary,
                   ),
                 ],
               ),
@@ -717,20 +1042,19 @@ class _CommandBlock extends StatelessWidget {
           ),
           if (expanded)
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 11),
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 13),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   for (var i = 0; i < items.length; i += 1) ...[
-                    if (i > 0)
-                      const Divider(height: 18, color: Color(0xFF243140)),
+                    if (i > 0) const Divider(height: 18),
                     SelectableText(
                       '\$ ${items[i].command}',
                       style: const TextStyle(
                         fontFamily: 'monospace',
                         fontSize: 14,
                         height: 1.45,
-                        color: Color(0xFFB8F1E3),
+                        color: Color(0xFF227A67),
                       ),
                     ),
                     if (items[i].output.isNotEmpty) ...[
@@ -741,7 +1065,7 @@ class _CommandBlock extends StatelessWidget {
                           fontFamily: 'monospace',
                           fontSize: 13,
                           height: 1.45,
-                          color: Color(0xFFA8B4C1),
+                          color: textSecondary,
                         ),
                       ),
                     ],
@@ -763,9 +1087,9 @@ class _JumpToBottomButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: const Color(0xFF1B2733),
-      elevation: 6,
-      shadowColor: Colors.black54,
+      color: cardColor,
+      elevation: 5,
+      shadowColor: Colors.black26,
       borderRadius: BorderRadius.circular(22),
       child: InkWell(
         onTap: onTap,
@@ -774,23 +1098,19 @@ class _JumpToBottomButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: const Color(0xFF33465A)),
+            border: Border.all(color: cardBorderColor),
           ),
           child: const Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.arrow_downward_rounded,
-                size: 18,
-                color: Color(0xFFB8F1E3),
-              ),
+              Icon(Icons.arrow_downward_rounded, size: 18, color: brandColor),
               SizedBox(width: 6),
               Text(
                 '到底部',
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFFE6F1F5),
+                  color: textPrimary,
                 ),
               ),
             ],
@@ -813,21 +1133,28 @@ class _MessageBubble extends StatelessWidget {
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width * 0.84,
+          maxWidth: MediaQuery.sizeOf(context).width * 0.86,
         ),
         margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(15),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: isUser ? const Color(0xFF1E594E) : const Color(0xFF19222B),
+          color: isUser ? softGray : cardColor,
           borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(18),
-            topRight: const Radius.circular(18),
-            bottomLeft: Radius.circular(isUser ? 18 : 5),
-            bottomRight: Radius.circular(isUser ? 5 : 18),
+            topLeft: const Radius.circular(22),
+            topRight: const Radius.circular(22),
+            bottomLeft: Radius.circular(isUser ? 22 : 7),
+            bottomRight: Radius.circular(isUser ? 7 : 22),
           ),
-          border: Border.all(
-            color: isUser ? const Color(0xFF327767) : const Color(0xFF2A3541),
-          ),
+          border: Border.all(color: isUser ? softGray : cardBorderColor),
+          boxShadow: isUser
+              ? null
+              : [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.025),
+                    blurRadius: 14,
+                    offset: const Offset(0, 5),
+                  ),
+                ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -837,13 +1164,17 @@ class _MessageBubble extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w700,
-                color: isUser ? const Color(0xFFB7F4E3) : brandColor,
+                color: isUser ? textSecondary : brandColor,
               ),
             ),
             const SizedBox(height: 6),
             SelectableText(
               item.text,
-              style: const TextStyle(fontSize: 16.5, height: 1.52),
+              style: const TextStyle(
+                fontSize: 16.5,
+                height: 1.52,
+                color: textPrimary,
+              ),
             ),
           ],
         ),
@@ -879,41 +1210,51 @@ class _Composer extends StatelessWidget {
   Widget build(BuildContext context) {
     return SafeArea(
       top: false,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-        decoration: const BoxDecoration(
-          color: Color(0xFF10171E),
-          border: Border(top: BorderSide(color: Color(0xFF26313D))),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (uploading || attachedFile != null) ...[
-              _AttachmentPanel(
-                uploading: uploading,
-                progress: uploadProgress,
-                uploadingFileName: uploadingFileName,
-                file: attachedFile,
-                onRemove: onRemoveAttachment,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 2, 14, 5),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: BorderRadius.circular(32),
+            border: Border.all(color: cardBorderColor),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.05),
+                blurRadius: 22,
+                offset: const Offset(0, 8),
               ),
-              const SizedBox(height: 9),
             ],
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                SizedBox(
-                  width: 50,
-                  height: 54,
-                  child: OutlinedButton(
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (uploading || attachedFile != null) ...[
+                _AttachmentPanel(
+                  uploading: uploading,
+                  progress: uploadProgress,
+                  uploadingFileName: uploadingFileName,
+                  file: attachedFile,
+                  onRemove: onRemoveAttachment,
+                ),
+                const SizedBox(height: 8),
+              ],
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  IconButton(
                     onPressed: sending ? null : onPickFile,
-                    style: OutlinedButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      side: const BorderSide(color: Color(0xFF344252)),
+                    tooltip: '加入手机内的文件',
+                    iconSize: appComposerAddIconSize,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: appCircleButtonTapSize,
+                      height: appCircleButtonTapSize,
                     ),
-                    child: uploading
+                    icon: uploading
                         ? SizedBox(
-                            width: 22,
-                            height: 22,
+                            width: 20,
+                            height: 20,
                             child: CircularProgressIndicator(
                               strokeWidth: 2.4,
                               value: uploadProgress <= 0
@@ -921,46 +1262,74 @@ class _Composer extends StatelessWidget {
                                   : uploadProgress,
                             ),
                           )
-                        : const Icon(Icons.attach_file_rounded, size: 23),
+                        : const Icon(
+                            Icons.add_rounded,
+                            size: appComposerAddIconSize,
+                          ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: controller,
-                    minLines: 1,
-                    maxLines: 5,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: InputDecoration(
-                      hintText: attachedFile == null
-                          ? '发送指令给 Codex…'
-                          : '补充说明，或直接发送文件…',
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 13,
+                  const SizedBox(width: 2),
+                  Expanded(
+                    child: TextField(
+                      controller: controller,
+                      minLines: 1,
+                      maxLines: 5,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: InputDecoration(
+                        filled: false,
+                        isDense: true,
+                        hintText: attachedFile == null
+                            ? '发送指令，或加入文件…'
+                            : '补充说明，或直接发送文件…',
+                        hintStyle: const TextStyle(
+                          color: textTertiary,
+                          fontSize: 16.5,
+                        ),
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 10,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                SizedBox(
-                  width: 54,
-                  height: 54,
-                  child: FilledButton(
-                    onPressed: sending ? null : onSend,
-                    style: FilledButton.styleFrom(padding: EdgeInsets.zero),
-                    child: sending
-                        ? const SizedBox(
-                            width: 21,
-                            height: 21,
-                            child: CircularProgressIndicator(strokeWidth: 2.4),
-                          )
-                        : const Icon(Icons.arrow_upward_rounded),
+                  const SizedBox(width: 5),
+                  SizedBox(
+                    width: appCircleButtonTapSize,
+                    height: appCircleButtonTapSize,
+                    child: Center(
+                      child: Material(
+                        color: sending ? const Color(0xFFDDE1E8) : textPrimary,
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          onTap: sending ? null : onSend,
+                          customBorder: const CircleBorder(),
+                          child: SizedBox(
+                            width: appComposerSendSize,
+                            height: appComposerSendSize,
+                            child: sending
+                                ? const Padding(
+                                    padding: EdgeInsets.all(10),
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.arrow_upward_rounded,
+                                    color: Colors.white,
+                                    size: 21,
+                                  ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ],
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -990,16 +1359,16 @@ class _AttachmentPanel extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
       decoration: BoxDecoration(
-        color: const Color(0xFF151F28),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF304152)),
+        color: bgColor,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: cardBorderColor),
       ),
       child: Row(
         children: [
           Icon(
             uploading ? Icons.cloud_upload_rounded : Icons.check_circle_rounded,
             size: 24,
-            color: uploading ? const Color(0xFFFFB65C) : brandColor,
+            color: uploading ? warningColor : accentColor,
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -1020,10 +1389,7 @@ class _AttachmentPanel extends StatelessWidget {
                   uploading ? uploadingFileName : uploaded!.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    color: Color(0xFFA9B6C4),
-                  ),
+                  style: const TextStyle(fontSize: 13.5, color: textSecondary),
                 ),
                 if (!uploading && uploaded != null) ...[
                   const SizedBox(height: 3),
@@ -1035,7 +1401,7 @@ class _AttachmentPanel extends StatelessWidget {
                       fontFamily: 'monospace',
                       fontSize: 12,
                       height: 1.3,
-                      color: Color(0xFF7F91A3),
+                      color: textTertiary,
                     ),
                   ),
                 ],

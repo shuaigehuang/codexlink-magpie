@@ -87,9 +87,7 @@ bool isInsecureRelay(String relayUrl) {
     return false;
   }
   final host = uri.host.toLowerCase();
-  return host != 'localhost' &&
-      host != '127.0.0.1' &&
-      host != '::1';
+  return host != 'localhost' && host != '127.0.0.1' && host != '::1';
 }
 
 String normalizePairCode(String raw) {
@@ -340,9 +338,7 @@ class RelayClient extends ChangeNotifier {
         lastCloseCode = channel.closeCode;
         lastCloseReason = channel.closeReason ?? '';
         if (!hello.isCompleted) {
-          hello.completeError(
-            const RelayException('WebSocket 已断开'),
-          );
+          hello.completeError(const RelayException('WebSocket 已断开'));
         }
         if (!_stopped) {
           lastEvent = lastCloseCode == null

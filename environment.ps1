@@ -10,13 +10,15 @@ $requiredDirs = @(
     (Join-Path $CodexLinkEnvRoot "gradle"),
     (Join-Path $CodexLinkEnvRoot "go"),
     (Join-Path $CodexLinkEnvRoot "go\build-cache"),
+    (Join-Path $CodexLinkEnvRoot "android-user"),
     (Join-Path $CodexLinkEnvRoot "npm-cache"),
-    (Join-Path $CodexLinkEnvRoot "ssh"),
-    (Join-Path $CodexLinkEnvRoot "tmp")
+    (Join-Path $CodexLinkEnvRoot "ssh")
 )
 foreach ($dir in $requiredDirs) {
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
 }
+$CodexLinkTemp = Join-Path (Split-Path -Qualifier $CodexLinkRoot) "Temp\codexlink"
+New-Item -ItemType Directory -Force -Path $CodexLinkTemp | Out-Null
 
 $jdk = Get-ChildItem -LiteralPath (Join-Path $CodexLinkToolchains "jdk") -Directory -Filter "jdk-*" -ErrorAction SilentlyContinue |
     Sort-Object Name -Descending |
@@ -33,11 +35,12 @@ $env:GOCACHE = Join-Path $CodexLinkEnvRoot "go\build-cache"
 $env:GOENV = Join-Path $CodexLinkEnvRoot "go\env"
 $env:PUB_CACHE = Join-Path $CodexLinkToolchains "pub-cache"
 $env:npm_config_cache = Join-Path $CodexLinkEnvRoot "npm-cache"
-$env:TEMP = Join-Path $CodexLinkEnvRoot "tmp"
+$env:TEMP = $CodexLinkTemp
 $env:TMP = $env:TEMP
 
 $env:ANDROID_HOME = Join-Path $CodexLinkToolchains "android-sdk"
 $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
+$env:ANDROID_USER_HOME = Join-Path $CodexLinkEnvRoot "android-user"
 if ($jdk) {
     $env:JAVA_HOME = $jdk.FullName
 }

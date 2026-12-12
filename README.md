@@ -9,6 +9,14 @@ CodexLink 由三部分组成：Windows 电脑端、Android 手机端，以及部
 
 > **安全提示**：请优先使用已备案域名 + HTTPS。项目保留 HTTP 明文模式用于临时测试，但明文模式下电脑端密钥、对话内容、远程指令和 Magpie 管理结果都可能被公网中间人截获。详见 [安全模型](docs/step-05-security-and-keys.md)。
 
+## 下载 v1.3.2
+
+最新发布页：[CodexLink v1.3.2](https://github.com/shuaigehuang/codexlink-magpie/releases/tag/v1.3.2)
+
+Release 同时提供 Windows 安装包、Android APK、Linux amd64/arm64 中继、
+Cloudflare Workers 部署包、完整源码、两套小白教程、SBOM 和 SHA256 校验值。
+升级前请阅读 [v1.3.2 发布说明](docs/release-notes-1.3.2.md)。
+
 ## 两种部署方案
 
 先选中继方案，再按对应的小白教程一步步做。两种方案功能一致，电脑端和手机端用法完全相同。
@@ -23,6 +31,7 @@ Cloudflare 方案不需要买服务器，部署最快；自有服务器方案不
 ## 功能
 
 - **远程下达指令**：手机可以在电脑已有会话中继续对话；电脑正在执行任务时，指令会排队并使用同一会话继续，不会另开新会话或中断当前任务。
+- **首页自动新建项目**：手机设置中可开启“首页发送时新建项目”。开启后首页指令会在电脑 `D:\codex` 下创建独立项目、建立会话并自动执行；关闭后继续最近会话。新手机默认开启。
 - **手机文件上传**：在会话输入框选择系统文件，文件会分块经过中继传到电脑，保存到 `下载\CodexLink`，并可把保存路径带入当前会话继续处理。
 - **查看历史会话**：读取电脑上 Codex 的真实会话、轮次、消息和命令记录。
 - **实时同步回复与思考**：电脑端生成回复或思考时，手机端约每 0.5 秒增量同步一次；思考完成后自动折叠，无需退出会话再重新进入。
@@ -182,6 +191,13 @@ sudo bash ./install.sh --http-dual YOUR_SERVER_IP
 ```powershell
 . .\environment.ps1
 ```
+
+Go 模块、Go 构建缓存、Gradle、npm、Flutter Pub、Android SDK 和 JDK
+都指向项目内的 `environment/` 与 `.toolchains/`；临时文件放在项目同盘的
+`D:\Temp\codexlink`。不会写入 C 盘用户目录。
+用户级环境变量也已指向同一位置，因此直接运行 `go`、`npm`、`flutter` 等命令
+也会复用 D 盘缓存。只有 Windows 已安装的 CodexLink 程序本身仍在
+`C:\Program Files\CodexLink`；需要彻底迁走时，卸载后重新安装并选择 D 盘目录即可。
 
 `deploy/build-package.ps1`、`deploy/build-windows-installer.ps1` 和
 `deploy/build-mobile.ps1` 会自动加载该环境。`environment/` 已加入 `.gitignore`，

@@ -47,6 +47,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
       backgroundColor: Colors.black,
       appBar: AppBar(
         backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
         title: const Text('扫描电脑端二维码'),
       ),
       body: Stack(
@@ -70,7 +71,11 @@ class _ScannerScreenState extends State<ScannerScreen> {
                     Text(
                       '无法打开相机\n${error.errorCode.name}',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 17, height: 1.5),
+                      style: const TextStyle(
+                        fontSize: 17,
+                        height: 1.5,
+                        color: Colors.white,
+                      ),
                     ),
                     const SizedBox(height: 20),
                     OutlinedButton(

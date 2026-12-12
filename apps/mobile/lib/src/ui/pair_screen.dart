@@ -79,70 +79,75 @@ class _PairScreenState extends State<PairScreen> {
     final insecure = isInsecureRelay(_relayController.text.trim());
     return Scaffold(
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 30, 24, 28),
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 540),
+              constraints: BoxConstraints(
+                minHeight: constraints.maxHeight - 44,
+                maxWidth: 560,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Container(
-                      width: 68,
-                      height: 68,
-                      decoration: BoxDecoration(
-                        color: brandColor.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(22),
-                        border: Border.all(
-                          color: brandColor.withValues(alpha: 0.35),
+                  Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: const BoxDecoration(
+                          color: cardColor,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.link_rounded,
+                          color: brandColor,
+                          size: 22,
                         ),
                       ),
-                      child: const Icon(
-                        Icons.link_rounded,
-                        color: brandColor,
-                        size: 38,
+                      const SizedBox(width: 10),
+                      const Text(
+                        'CodexLink',
+                        style: TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.4,
+                        ),
                       ),
+                      const Spacer(),
+                      const StatusBadge(label: '等待配对', ok: false),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  const Center(child: WireframeBot(size: 158)),
+                  const SizedBox(height: 6),
+                  const Text(
+                    '连接你的电脑',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 31,
+                      height: 1.18,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -1.0,
+                      color: textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 9),
+                  const Text(
+                    '查看历史会话、继续当前对话、发送指令并管理 Magpie。\n电脑端打开“设备配对”，扫码或手动输入。',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: textSecondary,
+                      fontSize: 16,
+                      height: 1.5,
                     ),
                   ),
                   const SizedBox(height: 24),
-                  Text(
-                    'CodexLink',
-                    style: Theme.of(context).textTheme.displaySmall,
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    '让手机连接你电脑上的 Codex。\n查看历史会话、发送指令、管理 Magpie。',
-                    style: TextStyle(
-                      color: Color(0xFF9AA7B5),
-                      fontSize: 17,
-                      height: 1.55,
-                    ),
-                  ),
-                  const SizedBox(height: 28),
                   SectionCard(
                     padding: const EdgeInsets.all(20),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Text(
-                          '连接你的电脑',
-                          style: TextStyle(
-                            fontSize: 21,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        const Text(
-                          '在电脑端打开“设备配对”，扫码或手动填写。',
-                          style: TextStyle(
-                            color: Color(0xFF93A1B0),
-                            fontSize: 15.5,
-                            height: 1.45,
-                          ),
-                        ),
-                        const SizedBox(height: 22),
                         TextField(
                           controller: _relayController,
                           keyboardType: TextInputType.url,
@@ -163,14 +168,14 @@ class _PairScreenState extends State<PairScreen> {
                             onTap: () => setState(
                               () => _obscureInsecure = !_obscureInsecure,
                             ),
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(16),
                             child: Container(
                               padding: const EdgeInsets.all(13),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF321D1D),
-                                borderRadius: BorderRadius.circular(14),
+                                color: const Color(0xFFFFF6F2),
+                                borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
-                                  color: const Color(0xFF743535),
+                                  color: const Color(0xFFF5D8CF),
                                 ),
                               ),
                               child: Row(
@@ -188,7 +193,7 @@ class _PairScreenState extends State<PairScreen> {
                                           ? '当前连接未加密。正式使用请准备已备案域名并启用 HTTPS。'
                                           : '当前地址使用 HTTP 明文连接。配对令牌、对话、指令和 Magpie 密钥可能在公网传输中被截获。推荐改用已备案域名 + HTTPS。',
                                       style: const TextStyle(
-                                        color: Color(0xFFF0BDBD),
+                                        color: Color(0xFF9A5A49),
                                         fontSize: 14.5,
                                         height: 1.45,
                                       ),
@@ -196,7 +201,7 @@ class _PairScreenState extends State<PairScreen> {
                                   ),
                                   const Icon(
                                     Icons.expand_more_rounded,
-                                    color: Color(0xFFCC9696),
+                                    color: Color(0xFFB98272),
                                     size: 21,
                                   ),
                                 ],
@@ -204,14 +209,14 @@ class _PairScreenState extends State<PairScreen> {
                             ),
                           ),
                         ],
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 15),
                         TextField(
                           controller: _codeController,
                           enabled: !_submitting,
                           textCapitalization: TextCapitalization.characters,
                           style: const TextStyle(
                             fontSize: 24,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w800,
                             letterSpacing: 5,
                           ),
                           inputFormatters: [
@@ -241,7 +246,7 @@ class _PairScreenState extends State<PairScreen> {
                               : const Icon(Icons.login_rounded),
                           label: Text(_submitting ? '正在配对…' : '连接电脑'),
                         ),
-                        const SizedBox(height: 11),
+                        const SizedBox(height: 10),
                         OutlinedButton.icon(
                           onPressed: _submitting ? null : _scan,
                           icon: const Icon(Icons.qr_code_scanner_rounded),
@@ -250,14 +255,14 @@ class _PairScreenState extends State<PairScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 18),
                   const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 6),
+                    padding: EdgeInsets.symmetric(horizontal: 8),
                     child: Text(
-                      '配对码一次性有效。手机令牌会加密保存在系统安全存储中，不写入聊天记录。',
+                      '配对码一次性有效。手机令牌会加密保存在系统安全存储中，不会写入聊天记录。',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: Color(0xFF7F8D9C),
+                        color: textSecondary,
                         fontSize: 14.5,
                         height: 1.5,
                       ),

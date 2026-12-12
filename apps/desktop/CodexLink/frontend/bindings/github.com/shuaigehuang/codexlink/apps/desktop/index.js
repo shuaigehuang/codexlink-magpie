@@ -10,6 +10,7 @@ export {
 export {
     CloseBehaviorSettings,
     CodexStatus,
+    CreateProjectResult,
     Dashboard,
     MagpieAdminGatewayKey,
     MagpieAdminProvider,

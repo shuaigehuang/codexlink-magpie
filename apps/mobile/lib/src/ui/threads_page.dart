@@ -7,9 +7,14 @@ import 'thread_detail_screen.dart';
 import 'widgets.dart';
 
 class ThreadsPage extends StatefulWidget {
-  const ThreadsPage({super.key, required this.controller});
+  const ThreadsPage({
+    super.key,
+    required this.controller,
+    required this.onOpenDrawer,
+  });
 
   final MobileController controller;
+  final VoidCallback onOpenDrawer;
 
   @override
   State<ThreadsPage> createState() => _ThreadsPageState();
@@ -59,91 +64,90 @@ class _ThreadsPageState extends State<ThreadsPage> {
   @override
   Widget build(BuildContext context) {
     final threads = _filtered;
-    return RefreshIndicator(
-      onRefresh: _refresh,
-      child: CustomScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-            sliver: SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '历史会话',
-                          style: Theme.of(context).textTheme.headlineMedium,
+    return Column(
+      children: [
+        PageHeader(
+          title: '历史会话',
+          onMenu: widget.onOpenDrawer,
+          action: CircleIconButton(
+            icon: Icons.refresh_rounded,
+            tooltip: '刷新会话',
+            onTap: _refresh,
+          ),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _refresh,
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '共 ${widget.controller.threads.length} 个会话，点击即可继续。',
+                          style: const TextStyle(
+                            color: textSecondary,
+                            fontSize: 15.5,
+                          ),
                         ),
-                      ),
-                      IconButton.filledTonal(
-                        tooltip: '刷新',
-                        onPressed: _refresh,
-                        icon: const Icon(Icons.refresh_rounded),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '共 ${widget.controller.threads.length} 个会话，点击即可继续。',
-                    style: const TextStyle(
-                      color: Color(0xFF92A0AF),
-                      fontSize: 15.5,
+                        const SizedBox(height: 16),
+                        TextField(
+                          controller: _search,
+                          onChanged: (value) => setState(() => _query = value),
+                          decoration: InputDecoration(
+                            hintText: '搜索标题、内容或目录',
+                            prefixIcon: const Icon(Icons.search_rounded),
+                            suffixIcon: _query.isEmpty
+                                ? null
+                                : IconButton(
+                                    onPressed: () {
+                                      _search.clear();
+                                      setState(() => _query = '');
+                                    },
+                                    icon: const Icon(Icons.close_rounded),
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 18),
-                  TextField(
-                    controller: _search,
-                    onChanged: (value) => setState(() => _query = value),
-                    decoration: InputDecoration(
-                      hintText: '搜索标题、内容或目录',
-                      prefixIcon: const Icon(Icons.search_rounded),
-                      suffixIcon: _query.isEmpty
-                          ? null
-                          : IconButton(
-                              onPressed: () {
-                                _search.clear();
-                                setState(() => _query = '');
-                              },
-                              icon: const Icon(Icons.close_rounded),
-                            ),
+                ),
+                if (threads.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: EmptyState(
+                      icon: Icons.forum_outlined,
+                      title: _query.isEmpty ? '还没有历史会话' : '没有匹配的会话',
+                      message: _query.isEmpty
+                          ? '在电脑上使用 Codex 后，会话会自动出现在这里。'
+                          : '换一个关键词试试。',
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(18, 0, 18, 28),
+                    sliver: SliverList.separated(
+                      itemCount: threads.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 10),
+                      itemBuilder: (context, index) {
+                        final thread = threads[index];
+                        return _ThreadTile(
+                          thread: thread,
+                          onTap: () => _open(thread),
+                        );
+                      },
                     ),
                   ),
-                  const SizedBox(height: 16),
-                ],
-              ),
+              ],
             ),
           ),
-          if (threads.isEmpty)
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: EmptyState(
-                icon: Icons.forum_outlined,
-                title: _query.isEmpty ? '还没有历史会话' : '没有匹配的会话',
-                message: _query.isEmpty
-                    ? '在电脑上使用 Codex 后，会话会自动出现在这里。'
-                    : '换一个关键词试试。',
-              ),
-            )
-          else
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
-              sliver: SliverList.separated(
-                itemCount: threads.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 10),
-                itemBuilder: (context, index) {
-                  final thread = threads[index];
-                  return _ThreadTile(
-                    thread: thread,
-                    onTap: () => _open(thread),
-                  );
-                },
-              ),
-            ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -160,26 +164,26 @@ class _ThreadTile extends StatelessWidget {
         ? (thread.cwd.isEmpty ? '暂无预览' : thread.cwd)
         : thread.preview.trim().replaceAll('\n', ' ');
     return Material(
-      color: const Color(0xFF171F27),
-      borderRadius: BorderRadius.circular(20),
+      color: cardColor,
+      borderRadius: BorderRadius.circular(24),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(24),
         child: Container(
-          padding: const EdgeInsets.all(17),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFF27323E)),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: cardBorderColor),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 44,
-                height: 44,
+                width: 46,
+                height: 46,
                 decoration: BoxDecoration(
-                  color: brandColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(14),
+                  color: softBlue,
+                  borderRadius: BorderRadius.circular(15),
                 ),
                 child: const Icon(
                   Icons.chat_bubble_outline_rounded,
@@ -199,6 +203,7 @@ class _ThreadTile extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
+                        letterSpacing: -0.2,
                       ),
                     ),
                     const SizedBox(height: 5),
@@ -207,7 +212,7 @@ class _ThreadTile extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        color: Color(0xFF92A0AF),
+                        color: textSecondary,
                         fontSize: 15,
                         height: 1.4,
                       ),
@@ -234,10 +239,7 @@ class _ThreadTile extends StatelessWidget {
               ),
               const Padding(
                 padding: EdgeInsets.only(top: 10),
-                child: Icon(
-                  Icons.chevron_right_rounded,
-                  color: Color(0xFF6E7D8D),
-                ),
+                child: Icon(Icons.chevron_right_rounded, color: textTertiary),
               ),
             ],
           ),
@@ -258,11 +260,11 @@ class _MetaChip extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 15, color: const Color(0xFF708091)),
+        Icon(icon, size: 15, color: textTertiary),
         const SizedBox(width: 4),
         Text(
           label,
-          style: const TextStyle(color: Color(0xFF7F8D9C), fontSize: 13.5),
+          style: const TextStyle(color: textSecondary, fontSize: 13.5),
         ),
       ],
     );

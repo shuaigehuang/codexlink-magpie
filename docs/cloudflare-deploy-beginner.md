@@ -168,11 +168,11 @@ Linux / macOS 用户可以用包管理器安装 Node.js 20+，例如 `brew insta
 
    <https://github.com/shuaigehuang/codexlink-magpie/releases>
 
-2. 找到最新版本，例如 `v1.2.2`。
+2. 找到最新版本，例如 `v1.3.2`。
 3. 下载 **Cloudflare 专用包**，文件名类似：
 
    ```text
-   codexlink-cloudflare-1.2.2.zip
+   codexlink-cloudflare-1.3.2.zip
    ```
 
    不要下载 Linux 服务器的 `codexlink-relay-linux-*.tar.gz`，那是另一种方案。

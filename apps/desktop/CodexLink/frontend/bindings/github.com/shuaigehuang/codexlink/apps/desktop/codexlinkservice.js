@@ -22,12 +22,22 @@ export function CreateMagpieKey(name, readOnly) {
 }
 
 /**
+ * @param {string} text
+ * @returns {$CancellablePromise<$models.CreateProjectResult>}
+ */
+export function CreateProjectThread(text) {
+    return $Call.ByID(4231882311, text).then(/** @type {($result: any) => any} */(($result) => {
+        return $$createType1($result);
+    }));
+}
+
+/**
  * @param {string[]} scopes
  * @returns {$CancellablePromise<$models.RelayPairing>}
  */
 export function CreateRelayPairing(scopes) {
     return $Call.ByID(3355107929, scopes).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType1($result);
+        return $$createType2($result);
     }));
 }
 
@@ -36,7 +46,7 @@ export function CreateRelayPairing(scopes) {
  */
 export function Dashboard() {
     return $Call.ByID(1134760466).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType2($result);
+        return $$createType3($result);
     }));
 }
 
@@ -45,7 +55,7 @@ export function Dashboard() {
  */
 export function ForgetRelay() {
     return $Call.ByID(1475283432).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType3($result);
+        return $$createType4($result);
     }));
 }
 
@@ -54,7 +64,7 @@ export function ForgetRelay() {
  */
 export function GetCloseBehavior() {
     return $Call.ByID(2329105276).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType4($result);
+        return $$createType5($result);
     }));
 }
 
@@ -63,7 +73,7 @@ export function GetCloseBehavior() {
  */
 export function GetRelayConfig() {
     return $Call.ByID(2154464309).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType3($result);
+        return $$createType4($result);
     }));
 }
 
@@ -72,7 +82,7 @@ export function GetRelayConfig() {
  */
 export function InitializeMagpieAdmin() {
     return $Call.ByID(4103647618).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType5($result);
+        return $$createType6($result);
     }));
 }
 
@@ -81,7 +91,29 @@ export function InitializeMagpieAdmin() {
  */
 export function ListRelaySessions() {
     return $Call.ByID(209944774).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType6($result);
+        return $$createType7($result);
+    }));
+}
+
+/**
+ * @param {string} threadID
+ * @returns {$CancellablePromise<$models.ThreadDetail>}
+ */
+export function ReadLatestReasoning(threadID) {
+    return $Call.ByID(2353656179, threadID).then(/** @type {($result: any) => any} */(($result) => {
+        return $$createType8($result);
+    }));
+}
+
+/**
+ * @param {string} threadID
+ * @param {string} cursor
+ * @param {number} limit
+ * @returns {$CancellablePromise<$models.ThreadDetail>}
+ */
+export function ReadOlderThread(threadID, cursor, limit) {
+    return $Call.ByID(1780915412, threadID, cursor, limit).then(/** @type {($result: any) => any} */(($result) => {
+        return $$createType8($result);
     }));
 }
 
@@ -91,7 +123,7 @@ export function ListRelaySessions() {
  */
 export function ReadThread(threadID) {
     return $Call.ByID(1693570926, threadID).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType7($result);
+        return $$createType8($result);
     }));
 }
 
@@ -102,7 +134,7 @@ export function ReadThread(threadID) {
  */
 export function ReadThreadDetailed(threadID, sinceTimestamp) {
     return $Call.ByID(820728846, threadID, sinceTimestamp).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType7($result);
+        return $$createType8($result);
     }));
 }
 
@@ -113,7 +145,7 @@ export function ReadThreadDetailed(threadID, sinceTimestamp) {
  */
 export function ReadThreadSince(threadID, sinceTimestamp) {
     return $Call.ByID(2162488584, threadID, sinceTimestamp).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType7($result);
+        return $$createType8($result);
     }));
 }
 
@@ -122,7 +154,7 @@ export function ReadThreadSince(threadID, sinceTimestamp) {
  */
 export function ReconnectRelay() {
     return $Call.ByID(3298921016).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType3($result);
+        return $$createType4($result);
     }));
 }
 
@@ -131,7 +163,7 @@ export function ReconnectRelay() {
  */
 export function RefreshMagpie() {
     return $Call.ByID(1530083226).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType8($result);
+        return $$createType9($result);
     }));
 }
 
@@ -141,7 +173,7 @@ export function RefreshMagpie() {
  */
 export function RemoveMagpieKey(keyID) {
     return $Call.ByID(1093227532, keyID).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType5($result);
+        return $$createType6($result);
     }));
 }
 
@@ -152,7 +184,7 @@ export function RemoveMagpieKey(keyID) {
  */
 export function ReplaceMagpieProviderKey(providerID, providerKey) {
     return $Call.ByID(3449954131, providerID, providerKey).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType5($result);
+        return $$createType6($result);
     }));
 }
 
@@ -163,7 +195,7 @@ export function ReplaceMagpieProviderKey(providerID, providerKey) {
  */
 export function RevokeRelaySessions(sessionID, all) {
     return $Call.ByID(3076827336, sessionID, all).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType6($result);
+        return $$createType7($result);
     }));
 }
 
@@ -182,7 +214,7 @@ export function RotateMagpieKey(keyID) {
  */
 export function RunSendTest() {
     return $Call.ByID(3547926261).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType9($result);
+        return $$createType10($result);
     }));
 }
 
@@ -194,7 +226,7 @@ export function RunSendTest() {
  */
 export function SaveRelayConfig(relayURL, token, deviceName) {
     return $Call.ByID(1335978282, relayURL, token, deviceName).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType3($result);
+        return $$createType4($result);
     }));
 }
 
@@ -205,7 +237,7 @@ export function SaveRelayConfig(relayURL, token, deviceName) {
  */
 export function SendMessage(threadID, text) {
     return $Call.ByID(2277920263, threadID, text).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType10($result);
+        return $$createType11($result);
     }));
 }
 
@@ -215,7 +247,7 @@ export function SendMessage(threadID, text) {
  */
 export function SetKeepRunningOnClose(enabled) {
     return $Call.ByID(3795442869, enabled).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType4($result);
+        return $$createType5($result);
     }));
 }
 
@@ -226,7 +258,7 @@ export function SetKeepRunningOnClose(enabled) {
  */
 export function SetMagpieKeyEnabled(keyID, enabled) {
     return $Call.ByID(980980433, keyID, enabled).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType5($result);
+        return $$createType6($result);
     }));
 }
 
@@ -236,20 +268,21 @@ export function SetMagpieKeyEnabled(keyID, enabled) {
  */
 export function TestMagpieProvider(providerID) {
     return $Call.ByID(2013920720, providerID).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType11($result);
+        return $$createType12($result);
     }));
 }
 
 // Private type creation functions
 const $$createType0 = $models.MagpieKeySecret.createFrom;
-const $$createType1 = $models.RelayPairing.createFrom;
-const $$createType2 = $models.Dashboard.createFrom;
-const $$createType3 = $models.RelayStatus.createFrom;
-const $$createType4 = $models.CloseBehaviorSettings.createFrom;
-const $$createType5 = $models.MagpieAdminStatus.createFrom;
-const $$createType6 = $models.RelaySessionList.createFrom;
-const $$createType7 = $models.ThreadDetail.createFrom;
-const $$createType8 = $models.MagpieStatus.createFrom;
-const $$createType9 = $models.SendTestResult.createFrom;
-const $$createType10 = $models.SendResult.createFrom;
-const $$createType11 = $models.ProviderTestSummary.createFrom;
+const $$createType1 = $models.CreateProjectResult.createFrom;
+const $$createType2 = $models.RelayPairing.createFrom;
+const $$createType3 = $models.Dashboard.createFrom;
+const $$createType4 = $models.RelayStatus.createFrom;
+const $$createType5 = $models.CloseBehaviorSettings.createFrom;
+const $$createType6 = $models.MagpieAdminStatus.createFrom;
+const $$createType7 = $models.RelaySessionList.createFrom;
+const $$createType8 = $models.ThreadDetail.createFrom;
+const $$createType9 = $models.MagpieStatus.createFrom;
+const $$createType10 = $models.SendTestResult.createFrom;
+const $$createType11 = $models.SendResult.createFrom;
+const $$createType12 = $models.ProviderTestSummary.createFrom;

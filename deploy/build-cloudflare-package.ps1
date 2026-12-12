@@ -1,9 +1,13 @@
 param(
-    [string]$Version = "1.2.2"
+    [string]$Version = "1.3.2"
 )
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
+$environmentScript = Join-Path $root "environment.ps1"
+if (Test-Path -LiteralPath $environmentScript) {
+    . $environmentScript
+}
 $source = Join-Path $PSScriptRoot "cloudflare"
 $dist = Join-Path $root "dist"
 $stage = Join-Path $dist "codexlink-cloudflare-$Version"

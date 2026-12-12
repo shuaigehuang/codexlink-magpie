@@ -97,6 +97,87 @@ export class CodexStatus {
     }
 }
 
+export class CreateProjectResult {
+    /**
+     * Creates a new CreateProjectResult instance.
+     * @param {Partial<CreateProjectResult>} [$$source = {}] - The source object to create the CreateProjectResult.
+     */
+    constructor($$source = {}) {
+        if (!("thread" in $$source)) {
+            /**
+             * @member
+             * @type {ThreadBrief}
+             */
+            this["thread"] = (new ThreadBrief());
+        }
+        if (!("projectId" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["projectId"] = "";
+        }
+        if (!("projectName" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["projectName"] = "";
+        }
+        if (!("cwd" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["cwd"] = "";
+        }
+        if (!("turnId" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["turnId"] = "";
+        }
+        if (!("status" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["status"] = "";
+        }
+        if (!("projectRegistered" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["projectRegistered"] = false;
+        }
+        if (/** @type {any} */(false)) {
+            /**
+             * @member
+             * @type {string | undefined}
+             */
+            this["projectWarning"] = undefined;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new CreateProjectResult instance from a string or object.
+     * @param {any} [$$source = {}]
+     * @returns {CreateProjectResult}
+     */
+    static createFrom($$source = {}) {
+        const $$createField0_0 = $$createType0;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("thread" in $$parsedSource) {
+            $$parsedSource["thread"] = $$createField0_0($$parsedSource["thread"]);
+        }
+        return new CreateProjectResult(/** @type {Partial<CreateProjectResult>} */($$parsedSource));
+    }
+}
+
 export class Dashboard {
     /**
      * Creates a new Dashboard instance.
@@ -148,9 +229,9 @@ export class Dashboard {
      * @returns {Dashboard}
      */
     static createFrom($$source = {}) {
-        const $$createField0_0 = $$createType0;
-        const $$createField1_0 = $$createType1;
-        const $$createField2_0 = $$createType2;
+        const $$createField0_0 = $$createType1;
+        const $$createField1_0 = $$createType2;
+        const $$createField2_0 = $$createType3;
         const $$createField3_0 = $$createType4;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("codex" in $$parsedSource) {
@@ -1294,6 +1375,27 @@ export class ThreadDetail {
              */
             this["latestTimestamp"] = undefined;
         }
+        if (/** @type {any} */(false)) {
+            /**
+             * @member
+             * @type {boolean | undefined}
+             */
+            this["active"] = undefined;
+        }
+        if (/** @type {any} */(false)) {
+            /**
+             * @member
+             * @type {boolean | undefined}
+             */
+            this["hasMore"] = undefined;
+        }
+        if (/** @type {any} */(false)) {
+            /**
+             * @member
+             * @type {string | undefined}
+             */
+            this["olderCursor"] = undefined;
+        }
 
         Object.assign(this, $$source);
     }
@@ -1304,7 +1406,7 @@ export class ThreadDetail {
      * @returns {ThreadDetail}
      */
     static createFrom($$source = {}) {
-        const $$createField0_0 = $$createType3;
+        const $$createField0_0 = $$createType0;
         const $$createField1_0 = $$createType20;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("thread" in $$parsedSource) {
@@ -1388,11 +1490,11 @@ export class ThreadItemView {
 }
 
 // Private type creation functions
-const $$createType0 = CodexStatus.createFrom;
-const $$createType1 = MagpieStatus.createFrom;
-const $$createType2 = RelayStatus.createFrom;
-const $$createType3 = ThreadBrief.createFrom;
-const $$createType4 = $Create.Array($$createType3);
+const $$createType0 = ThreadBrief.createFrom;
+const $$createType1 = CodexStatus.createFrom;
+const $$createType2 = MagpieStatus.createFrom;
+const $$createType3 = RelayStatus.createFrom;
+const $$createType4 = $Create.Array($$createType0);
 const $$createType5 = MagpieProviderKeyView.createFrom;
 const $$createType6 = $Create.Array($$createType5);
 const $$createType7 = MagpieAdminProvider.createFrom;

@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'models.dart';
 import 'relay_client.dart';
+import 'thread_cache.dart';
 
 class MobileController extends ChangeNotifier {
   MobileController({FlutterSecureStorage? storage})
@@ -16,6 +17,7 @@ class MobileController extends ChangeNotifier {
   static const _preferencesKey = 'codexlink.preferences.v1';
 
   final FlutterSecureStorage _storage;
+  final ThreadCache _threadCache = ThreadCache();
   RelayClient? _relay;
   ConnectionConfig? _config;
   NodeStatus? _node;
@@ -28,6 +30,7 @@ class MobileController extends ChangeNotifier {
   String _syncError = '';
   DateTime? _lastSyncedAt;
   bool _collapseCommands = true;
+  bool _newProjectOnSend = true;
 
   bool get initialized => _initialized;
   ConnectionConfig? get config => _config;
@@ -44,6 +47,7 @@ class MobileController extends ChangeNotifier {
   String get connectionError => _relay?.error ?? '';
   bool get insecure => _config?.insecure == true;
   bool get collapseCommands => _collapseCommands;
+  bool get newProjectOnSend => _newProjectOnSend;
 
   Future<void> initialize() async {
     try {
@@ -77,8 +81,13 @@ class MobileController extends ChangeNotifier {
         return;
       }
       final decoded = jsonDecode(raw);
-      if (decoded is Map && decoded['collapseCommands'] is bool) {
-        _collapseCommands = decoded['collapseCommands'] as bool;
+      if (decoded is Map) {
+        if (decoded['collapseCommands'] is bool) {
+          _collapseCommands = decoded['collapseCommands'] as bool;
+        }
+        if (decoded['newProjectOnSend'] is bool) {
+          _newProjectOnSend = decoded['newProjectOnSend'] as bool;
+        }
       }
     } catch (_) {
       // Preferences are optional; fall back to the default when unreadable.
@@ -91,10 +100,26 @@ class MobileController extends ChangeNotifier {
     }
     _collapseCommands = value;
     notifyListeners();
+    await _persistPreferences();
+  }
+
+  Future<void> setNewProjectOnSend(bool value) async {
+    if (_newProjectOnSend == value) {
+      return;
+    }
+    _newProjectOnSend = value;
+    notifyListeners();
+    await _persistPreferences();
+  }
+
+  Future<void> _persistPreferences() async {
     try {
       await _storage.write(
         key: _preferencesKey,
-        value: jsonEncode({'collapseCommands': value}),
+        value: jsonEncode({
+          'collapseCommands': _collapseCommands,
+          'newProjectOnSend': _newProjectOnSend,
+        }),
       );
     } catch (_) {
       // Keep the in-memory setting even when persistence fails.
@@ -227,14 +252,43 @@ class MobileController extends ChangeNotifier {
   Future<ThreadDetail> readThread(
     String threadId, {
     int sinceTimestamp = 0,
+    bool includeReasoning = false,
   }) async {
     final relay = _requireRelay();
     final result = await relay.call('threads.read', {
       'threadId': threadId,
-      'includeReasoning': true,
+      'includeReasoning': includeReasoning,
       if (sinceTimestamp > 0) 'sinceTimestamp': sinceTimestamp,
     });
     return ThreadDetail.fromJson(result);
+  }
+
+  Future<ThreadDetail> readLatestReasoning(String threadId) async {
+    final relay = _requireRelay();
+    final result = await relay.call('threads.reasoning', {
+      'threadId': threadId,
+    });
+    return ThreadDetail.fromJson(result);
+  }
+
+  Future<ThreadDetail> readOlderThread(
+    String threadId, {
+    required String cursor,
+  }) async {
+    final relay = _requireRelay();
+    final result = await relay.call('threads.older', {
+      'threadId': threadId,
+      'cursor': cursor,
+    });
+    return ThreadDetail.fromJson(result);
+  }
+
+  Future<ThreadDetail?> readCachedThread(String threadId) {
+    return _threadCache.read(threadId);
+  }
+
+  void cacheThread(ThreadDetail detail) {
+    _threadCache.write(detail);
   }
 
   Future<SendResult> sendMessage(String threadId, String text) async {
@@ -244,6 +298,12 @@ class MobileController extends ChangeNotifier {
       'text': text,
     });
     return SendResult.fromJson(result);
+  }
+
+  Future<CreateProjectResult> createProjectThread(String text) async {
+    final relay = _requireRelay();
+    final result = await relay.call('threads.createProject', {'text': text});
+    return CreateProjectResult.fromJson(result);
   }
 
   Future<UploadedFile> uploadFile(

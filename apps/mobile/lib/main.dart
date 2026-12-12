@@ -1,14 +1,18 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 
 import 'src/mobile_controller.dart';
 import 'src/theme.dart';
 import 'src/ui/home_screen.dart';
 import 'src/ui/pair_screen.dart';
+import 'src/ui/widgets.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  SystemChrome.setSystemUIOverlayStyle(appSystemUiOverlayStyle);
   runApp(const CodexLinkApp());
 }
 
@@ -51,6 +55,10 @@ class _CodexLinkAppState extends State<CodexLinkApp>
       title: 'CodexLink',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: appSystemUiOverlayStyle,
+        child: child ?? const SizedBox.shrink(),
+      ),
       home: AnimatedBuilder(
         animation: _controller,
         builder: (context, _) {
@@ -80,13 +88,18 @@ class _SplashScreen extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.link_rounded, color: brandColor, size: 58),
-            SizedBox(height: 18),
+            WireframeBot(size: 150),
+            SizedBox(height: 8),
             Text(
               'CodexLink',
-              style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700),
+              style: TextStyle(
+                fontSize: 31,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.9,
+                color: textPrimary,
+              ),
             ),
-            SizedBox(height: 22),
+            SizedBox(height: 20),
             SizedBox(
               width: 26,
               height: 26,

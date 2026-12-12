@@ -1,0 +1,93 @@
+CodexLink 1.3.2 安装说明
+=========================
+
+本 Release 包含四端内容：
+  1. Windows 电脑端安装包
+  2. Android 手机端 APK
+  3. Linux 服务器中继包（amd64 / arm64）
+  4. Cloudflare Workers 中继包
+另附完整源码包、两套小白部署指南、SBOM 和 SHA256 校验值。
+
+先选一种中继方案，再按对应的小白指南操作：
+  - Cloudflare Workers（免费，不用买服务器）
+    docs/cloudflare-deploy-beginner.md
+  - 自有 Linux 服务器（数据自控，推荐腾讯云 Ubuntu）
+    docs/cloud-server-deploy-beginner.md
+两份指南也包含在对应的部署压缩包内：GUIDE-ZH.md。
+
+一、Windows 电脑端
+------------------
+1. 下载 CodexLink-Setup-1.3.2.exe，运行安装程序。
+2. 安装时可以选择安装位置；安装完成后创建桌面和开始菜单快捷方式。
+3. 需要 Windows 10/11。安装包未使用 Authenticode 证书签名，首次运行可能
+   出现 SmartScreen 提示；请从本仓库 Releases 下载并核对 SHA256。
+4. 打开 Codex 桌面版和 Magpie。
+5. 在 CodexLink 的“设备配对”页填写中继地址和电脑端密钥。
+   中继地址来自下面两种部署方案之一，软件不内置公共服务器。
+6. 连接正常后生成一次性配对码，按需勾选手机权限。
+
+二、Android 手机端
+------------------
+1. 下载 codexlink-mobile.apk，允许“安装未知应用”后安装。
+2. versionName 1.3.2，versionCode 13，可直接覆盖旧版本升级。
+3. 打开 App，扫描电脑端二维码，或手动填写中继地址和配对码。
+4. 手机发送的指令会继续电脑上的现有会话，不会新建无关对话。
+
+三、Linux 服务器中继
+--------------------
+1. 根据服务器 CPU 架构选择：
+   - x86_64：codexlink-relay-linux-amd64.tar.gz
+   - ARM64：codexlink-relay-linux-arm64.tar.gz
+2. 上传到服务器后执行：
+
+   tar -xzf codexlink-relay-linux-amd64.tar.gz
+   cd codexlink-relay-linux-amd64
+   sudo bash ./install.sh --domain relay.example.com --email you@example.com
+
+   交互安装会询问两个端口：
+   - Web 管理面板端口（HTTP 默认 8080，HTTPS 默认 8443）
+   - 电脑/手机中转端口（HTTP 默认 80，HTTPS 默认 443）
+
+3. 没有域名时可临时使用：
+   sudo bash ./install.sh --http-public YOUR_SERVER_IP
+
+   明文 HTTP 不会加密令牌和对话内容，仅建议临时测试。
+4. 在云服务器安全组放行所选端口。
+5. 压缩包内 GUIDE-ZH.md 是完整图文步骤，包含安全组、域名、证书、
+   升级和卸载说明。
+
+四、Cloudflare Workers 中继
+---------------------------
+1. 解压 codexlink-cloudflare-1.3.2.zip。
+2. 需要 Node.js 20+ 和 Cloudflare 账号（免费版即可）。
+3. 双击 install.cmd，按提示粘贴 API Token；有域名时填写自定义域名，
+   没有域名直接回车。
+4. 需要手动部署时，Token 权限为：
+   - Workers Scripts:Edit
+   - D1:Edit
+   - 如自动绑定域名，再授予 Zone:Read
+5. Linux / macOS 可执行：
+
+   export CLOUDFLARE_API_TOKEN="你的Token"
+   node scripts/install.mjs --custom-domain relay.example.com
+
+6. 中国大陆建议绑定自定义域名，不要直接使用 workers.dev。
+7. 脚本会创建 D1、应用迁移、部署 Worker，并输出管理面板地址和密码。
+8. 压缩包内 GUIDE-ZH.md 是面向零基础用户的完整步骤。
+
+五、升级与安全
+--------------
+- 电脑端令牌首次连接后绑定设备 ID；换电脑需在管理面板解绑或新建令牌。
+- 不要公开电脑令牌、管理密码或 API Token。
+- 生产环境必须使用 HTTPS/WSS。Cloudflare 自动提供证书；Linux 方案推荐
+  使用 --domain 申请证书。
+- 不使用加密时，界面会显示风险提示；请勿在公共网络长期使用明文模式。
+- 卸载 Windows 版会清理本地加密的中继配置。
+
+六、校验
+--------
+SHA256SUMS-1.3.2.txt 包含本 Release 所有文件的校验值。
+Windows：
+  Get-FileHash .\CodexLink-Setup-1.3.2.exe -Algorithm SHA256
+Linux / macOS：
+  sha256sum -c SHA256SUMS-1.3.2.txt

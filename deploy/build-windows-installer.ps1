@@ -18,6 +18,28 @@ if ([string]::IsNullOrWhiteSpace($version)) {
     throw "无法从 build/windows/info.json 读取产品版本。"
 }
 
+$manifestPath = Join-Path $desktopDir "build\windows\wails.exe.manifest"
+if (Test-Path -LiteralPath $manifestPath) {
+    $manifest = Get-Content -LiteralPath $manifestPath -Raw
+    $manifest = [regex]::Replace(
+        $manifest,
+        'name="com\.codexlink\.desktop" version="[^"]+"',
+        "name=`"com.codexlink.desktop`" version=`"${version}.0`""
+    )
+    [System.IO.File]::WriteAllText($manifestPath, $manifest, [System.Text.UTF8Encoding]::new($false))
+}
+
+$nsisToolsPath = Join-Path $desktopDir "build\windows\nsis\wails_tools.nsh"
+if (Test-Path -LiteralPath $nsisToolsPath) {
+    $nsisTools = Get-Content -LiteralPath $nsisToolsPath -Raw
+    $nsisTools = [regex]::Replace(
+        $nsisTools,
+        '(!define INFO_PRODUCTVERSION ")[^"]+(")',
+        "`${1}${version}`${2}"
+    )
+    [System.IO.File]::WriteAllText($nsisToolsPath, $nsisTools, [System.Text.UTF8Encoding]::new($false))
+}
+
 $nsisDir = @(
     "C:\Program Files (x86)\NSIS",
     "C:\Program Files\NSIS"

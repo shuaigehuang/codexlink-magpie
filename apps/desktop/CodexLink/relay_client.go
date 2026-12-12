@@ -387,6 +387,32 @@ func (s *CodexLinkService) dispatchRelayRPC(ctx context.Context, method string, 
 			return s.ReadThreadDetailed(ctx, input.ThreadID, input.SinceTimestamp)
 		}
 		return s.ReadThreadSince(ctx, input.ThreadID, input.SinceTimestamp)
+	case "threads.older":
+		var input struct {
+			ThreadID string `json:"threadId"`
+			Cursor   string `json:"cursor"`
+			Limit    int    `json:"limit"`
+		}
+		if err := json.Unmarshal(params, &input); err != nil {
+			return nil, errors.New("会话分页参数无效")
+		}
+		input.ThreadID = strings.TrimSpace(input.ThreadID)
+		if input.ThreadID == "" || input.Cursor == "" {
+			return nil, errors.New("缺少会话分页参数")
+		}
+		return s.ReadOlderThread(ctx, input.ThreadID, input.Cursor, input.Limit)
+	case "threads.reasoning":
+		var input struct {
+			ThreadID string `json:"threadId"`
+		}
+		if err := json.Unmarshal(params, &input); err != nil {
+			return nil, errors.New("思考过程参数无效")
+		}
+		input.ThreadID = strings.TrimSpace(input.ThreadID)
+		if input.ThreadID == "" {
+			return nil, errors.New("缺少会话 ID")
+		}
+		return s.ReadLatestReasoning(ctx, input.ThreadID)
 	case "threads.send":
 		var input struct {
 			ThreadID string `json:"threadId"`
@@ -396,6 +422,14 @@ func (s *CodexLinkService) dispatchRelayRPC(ctx context.Context, method string, 
 			return nil, errors.New("发送参数无效")
 		}
 		return s.SendMessage(ctx, strings.TrimSpace(input.ThreadID), input.Text)
+	case "threads.createProject":
+		var input struct {
+			Text string `json:"text"`
+		}
+		if err := json.Unmarshal(params, &input); err != nil {
+			return nil, errors.New("新建项目参数无效")
+		}
+		return s.CreateProjectThread(ctx, input.Text)
 	case "files.begin", "files.chunk", "files.finish", "files.cancel":
 		return s.dispatchFileUploadRPC(method, params)
 	case "magpie.status":

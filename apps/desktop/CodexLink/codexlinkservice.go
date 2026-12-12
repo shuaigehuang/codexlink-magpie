@@ -189,6 +189,9 @@ type ThreadDetail struct {
 	Items           []ThreadItemView `json:"items"`
 	Turns           int              `json:"turns"`
 	LatestTimestamp int64            `json:"latestTimestamp,omitempty"`
+	Active          bool             `json:"active,omitempty"`
+	HasMore         bool             `json:"hasMore,omitempty"`
+	OlderCursor     string           `json:"olderCursor,omitempty"`
 }
 
 type ThreadItemView struct {
@@ -333,6 +336,70 @@ func (s *CodexLinkService) ReadThreadDetailed(ctx context.Context, threadID stri
 	return s.readThread(ctx, threadID, sinceTimestamp, true)
 }
 
+func (s *CodexLinkService) ReadOlderThread(ctx context.Context, threadID, cursor string, limit int) (ThreadDetail, error) {
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
+
+	if err := s.ensureCodex(ctx); err != nil {
+		return ThreadDetail{}, err
+	}
+	if limit <= 0 || limit > 50 {
+		limit = 18
+	}
+	turns, err := s.client.ListTurns(ctx, codex.ThreadTurnsListParams{
+		ThreadID:      threadID,
+		Limit:         limit,
+		SortDirection: "desc",
+		ItemsView:     "summary",
+		Cursor:        cursor,
+	})
+	if err != nil {
+		return ThreadDetail{}, err
+	}
+	detail := ThreadDetail{
+		Thread:      ThreadBrief{ID: threadID},
+		Turns:       len(turns.Data),
+		HasMore:     turns.NextCursor != "",
+		OlderCursor: turns.NextCursor,
+	}
+	if len(turns.Data) > 0 {
+		detail.Active = turnIsActive(turns.Data[0])
+	}
+	reverseTurns(turns.Data)
+	detail.Items, detail.LatestTimestamp = threadTailItems(turns.Data, 0)
+	return detail, nil
+}
+
+func (s *CodexLinkService) ReadLatestReasoning(ctx context.Context, threadID string) (ThreadDetail, error) {
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
+
+	if err := s.ensureCodex(ctx); err != nil {
+		return ThreadDetail{}, err
+	}
+	turns, err := s.client.ListTurns(ctx, codex.ThreadTurnsListParams{
+		ThreadID:      threadID,
+		Limit:         1,
+		SortDirection: "desc",
+		ItemsView:     "full",
+	})
+	if err != nil {
+		return ThreadDetail{}, err
+	}
+	detail := ThreadDetail{
+		Thread: ThreadBrief{ID: threadID},
+		Items:  make([]ThreadItemView, 0, 40),
+	}
+	if len(turns.Data) > 0 {
+		detail.Active = turnIsActive(turns.Data[0])
+	}
+	reverseTurns(turns.Data)
+	detail.Items, detail.LatestTimestamp = threadTailItems(turns.Data, 0)
+	detail.Items = limitInitialTurnItems(detail.Items)
+	detail.LatestTimestamp = latestItemTimestamp(detail.Items)
+	return detail, nil
+}
+
 func (s *CodexLinkService) readThread(ctx context.Context, threadID string, sinceTimestamp int64, includeReasoning bool) (ThreadDetail, error) {
 	s.opMu.Lock()
 	defer s.opMu.Unlock()
@@ -346,25 +413,23 @@ func (s *CodexLinkService) readThread(ctx context.Context, threadID string, sinc
 		Items:  make([]ThreadItemView, 0, 200),
 	}
 	if sinceTimestamp <= 0 {
-		read, err := s.client.ReadThread(ctx, codex.ThreadReadParams{
-			ThreadID:     threadID,
-			IncludeTurns: false,
-		})
-		if err != nil {
-			return ThreadDetail{}, err
-		}
-		detail.Thread = toThreadBrief(read.Thread)
-
+		const initialTurns = 18
 		summary, err := s.client.ListTurns(ctx, codex.ThreadTurnsListParams{
 			ThreadID:      threadID,
-			Limit:         50,
-			SortDirection: "asc",
+			Limit:         initialTurns,
+			SortDirection: "desc",
 			ItemsView:     "summary",
 		})
 		if err != nil {
 			return ThreadDetail{}, err
 		}
+		if len(summary.Data) > 0 {
+			detail.Active = turnIsActive(summary.Data[0])
+		}
 		detail.Turns = len(summary.Data)
+		detail.HasMore = summary.NextCursor != ""
+		detail.OlderCursor = summary.NextCursor
+		reverseTurns(summary.Data)
 		detail.Items, detail.LatestTimestamp = threadTailItems(summary.Data, 0)
 
 		if !includeReasoning {
@@ -413,13 +478,20 @@ func (s *CodexLinkService) readThread(ctx context.Context, threadID string, sinc
 	if err != nil {
 		return ThreadDetail{}, err
 	}
-	for left, right := 0, len(turns.Data)-1; left < right; left, right = left+1, right-1 {
-		turns.Data[left], turns.Data[right] = turns.Data[right], turns.Data[left]
+	if len(turns.Data) > 0 {
+		detail.Active = turnIsActive(turns.Data[0])
 	}
+	reverseTurns(turns.Data)
 
 	detail.Turns = len(turns.Data)
 	detail.Items, detail.LatestTimestamp = threadTailItems(turns.Data, sinceTimestamp)
 	return detail, nil
+}
+
+func reverseTurns(turns []codex.Turn) {
+	for left, right := 0, len(turns)-1; left < right; left, right = left+1, right-1 {
+		turns[left], turns[right] = turns[right], turns[left]
+	}
 }
 
 func threadTailItems(turns []codex.Turn, sinceTimestamp int64) ([]ThreadItemView, int64) {

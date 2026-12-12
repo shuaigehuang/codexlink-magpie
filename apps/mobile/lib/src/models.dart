@@ -355,6 +355,17 @@ class ThreadBrief {
       updatedLabel: _string(json['updatedLabel']),
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'preview': preview,
+    'cwd': cwd,
+    'model': model,
+    'provider': provider,
+    'updatedAt': updatedAt,
+    'updatedLabel': updatedLabel,
+  };
 }
 
 class ThreadDetail {
@@ -363,12 +374,18 @@ class ThreadDetail {
     required this.items,
     required this.turns,
     required this.latestTimestamp,
+    this.active = false,
+    this.hasMore = false,
+    this.olderCursor = '',
   });
 
   final ThreadBrief thread;
   final List<ThreadItem> items;
   final int turns;
   final int latestTimestamp;
+  final bool active;
+  final bool hasMore;
+  final String olderCursor;
 
   factory ThreadDetail.fromJson(Map<String, dynamic> json) {
     return ThreadDetail(
@@ -376,6 +393,54 @@ class ThreadDetail {
       items: _mapList(json['items']).map(ThreadItem.fromJson).toList(),
       turns: _int(json['turns']),
       latestTimestamp: _int(json['latestTimestamp']),
+      active: json['active'] == true,
+      hasMore: json['hasMore'] == true,
+      olderCursor: _string(json['olderCursor']),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'thread': thread.toJson(),
+    'items': items.map((item) => item.toJson()).toList(),
+    'turns': turns,
+    'latestTimestamp': latestTimestamp,
+    'active': active,
+    'hasMore': hasMore,
+    'olderCursor': olderCursor,
+  };
+}
+
+class CreateProjectResult {
+  const CreateProjectResult({
+    required this.thread,
+    required this.projectId,
+    required this.projectName,
+    required this.cwd,
+    required this.turnId,
+    required this.status,
+    required this.projectRegistered,
+    required this.projectWarning,
+  });
+
+  final ThreadBrief thread;
+  final String projectId;
+  final String projectName;
+  final String cwd;
+  final String turnId;
+  final String status;
+  final bool projectRegistered;
+  final String projectWarning;
+
+  factory CreateProjectResult.fromJson(Map<String, dynamic> json) {
+    return CreateProjectResult(
+      thread: ThreadBrief.fromJson(_map(json['thread'])),
+      projectId: _string(json['projectId']),
+      projectName: _string(json['projectName']),
+      cwd: _string(json['cwd']),
+      turnId: _string(json['turnId']),
+      status: _string(json['status']),
+      projectRegistered: json['projectRegistered'] == true,
+      projectWarning: _string(json['projectWarning']),
     );
   }
 }
@@ -415,6 +480,16 @@ class ThreadItem {
       completed: json['completed'] == true,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'type': type,
+    'text': text,
+    'command': command,
+    'output': output,
+    'timestamp': timestamp,
+    'completed': completed,
+  };
 }
 
 List<ThreadItem> mergeThreadItems(
@@ -440,6 +515,33 @@ List<ThreadItem> mergeThreadItems(
     }
   }
   return merged;
+}
+
+List<ThreadItem> mergeOlderThreadItems(
+  List<ThreadItem> older,
+  List<ThreadItem> current,
+) {
+  if (older.isEmpty) {
+    return current;
+  }
+  final merged = <ThreadItem>[];
+  final indexes = <String, int>{};
+  for (final item in <ThreadItem>[...older, ...current]) {
+    final key = _threadItemIdentity(item);
+    final index = indexes[key];
+    if (index == null) {
+      indexes[key] = merged.length;
+      merged.add(item);
+    } else {
+      merged[index] = item;
+    }
+  }
+  final timed = merged.where((item) => item.timestamp > 0).toList()
+    ..sort((left, right) => left.timestamp.compareTo(right.timestamp));
+  if (timed.length != merged.length) {
+    return merged;
+  }
+  return timed;
 }
 
 String _threadItemIdentity(ThreadItem item) {
