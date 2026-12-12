@@ -108,6 +108,9 @@ jobs:
         run: '$(go env GOPATH)/bin/govulncheck ./...'
       - name: Scan desktop module
         working-directory: apps/desktop/CodexLink
+        env:
+          GOOS: windows
+          CGO_ENABLED: "0"
         run: '$(go env GOPATH)/bin/govulncheck ./...'
       - name: Generate SBOM
         run: |
